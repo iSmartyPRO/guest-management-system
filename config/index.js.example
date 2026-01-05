@@ -1,0 +1,5 @@
+module.exports = {
+    APP_PORT: 8092,
+    APP_NAME: "Guest Management System",
+    MONGO_URI: "mongodb://username:password@host:port/database"
+}

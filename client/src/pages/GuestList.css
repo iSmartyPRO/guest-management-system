@@ -1,0 +1,89 @@
+.guest-list-container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.guest-card {
+  height: 100%;
+  transition: all 0.3s ease;
+}
+
+.guest-card:hover {
+  box-shadow: 0 4px 16px rgba(30, 60, 114, 0.2);
+  transform: translateY(-4px);
+  border-color: #1e3c72 !important;
+}
+
+.guest-card .ant-card-head-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.guest-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.guest-avatar {
+  background: #1e3c72;
+  border: 2px solid #1e3c72;
+}
+
+.guest-table-number {
+  font-size: 20px !important;
+  font-weight: 600 !important;
+  padding: 8px 20px !important;
+  border-radius: 20px !important;
+  border: none !important;
+  background: #1e3c72 !important;
+  color: #fff !important;
+  margin: 0 !important;
+  line-height: 1.5 !important;
+  min-width: 100px;
+  text-align: center;
+}
+
+.guest-table-description {
+  font-size: 13px;
+  text-align: center;
+  padding: 8px 12px;
+  border-radius: 4px;
+  margin-top: 8px;
+  line-height: 1.4;
+  max-width: 100%;
+  word-wrap: break-word;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.guest-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.guest-detail-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.guest-label {
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.65;
+}
+
+.guest-value {
+  font-size: 14px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
