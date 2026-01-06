@@ -1,6 +1,7 @@
 const express = require('express')
 const router = express.Router()
 const { findUserByUsername } = require('../../utils/userUtils')
+const { logActivity } = require('../../utils/activityLogger')
 
 // Login
 router.post('/login', async (req, res) => {
@@ -21,6 +22,16 @@ router.post('/login', async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid credentials' })
     }
+    
+    // Log successful login
+    await logActivity({
+      userId: user._id,
+      username: user.username,
+      action: 'login',
+      entityType: 'auth',
+      description: `Пользователь ${user.username} выполнил вход в систему`,
+      req
+    })
     
     // Simple session (in production use JWT or sessions)
     res.json({ 

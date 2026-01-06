@@ -5,6 +5,11 @@ const xlsx = require('xlsx')
 const Guest = require('../../models/Guest')
 const { validateTableNumber } = require('../../utils/validation')
 const { parseGuestRow } = require('../../utils/excelParser')
+const { logActivity } = require('../../utils/activityLogger')
+const { extractUser } = require('../../middleware/auth')
+
+// Apply middleware to extract user info
+router.use(extractUser)
 
 // Configure multer for file upload
 const upload = multer({ 
@@ -68,6 +73,21 @@ router.post('/', async (req, res) => {
     })
     
     await guest.save()
+    
+    // Log activity
+    if (req.user) {
+      await logActivity({
+        userId: req.user.id,
+        username: req.user.username,
+        action: 'create_guest',
+        entityType: 'guest',
+        entityId: guest._id,
+        description: `Добавлен гость: ${guest.fullName} (Стол ${guest.tableNumber})`,
+        details: { tableNumber: guest.tableNumber, fullName: guest.fullName, place: guest.place },
+        req
+      })
+    }
+    
     res.status(201).json(guest)
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -86,6 +106,18 @@ router.put('/:id', async (req, res) => {
       }
     }
     
+    // Get old values before update
+    const oldGuest = await Guest.findById(req.params.id)
+    if (!oldGuest) {
+      return res.status(404).json({ error: 'Guest not found' })
+    }
+    
+    const oldValues = {
+      tableNumber: oldGuest.tableNumber,
+      fullName: oldGuest.fullName,
+      place: oldGuest.place || ''
+    }
+    
     const guest = await Guest.findByIdAndUpdate(
       req.params.id,
       {
@@ -98,6 +130,36 @@ router.put('/:id', async (req, res) => {
     
     if (!guest) {
       return res.status(404).json({ error: 'Guest not found' })
+    }
+    
+    // Prepare changes description
+    const changes = []
+    if (tableNumber !== undefined && tableNumber !== oldValues.tableNumber) {
+      changes.push(`Стол: ${oldValues.tableNumber} → ${tableNumber}`)
+    }
+    if (fullName && fullName !== oldValues.fullName) {
+      changes.push(`ФИО: "${oldValues.fullName}" → "${fullName}"`)
+    }
+    if (place !== undefined && place !== oldValues.place) {
+      changes.push(`Место: "${oldValues.place || '(пусто)'}" → "${place || '(пусто)'}"`)
+    }
+    
+    // Log activity
+    if (req.user) {
+      await logActivity({
+        userId: req.user.id,
+        username: req.user.username,
+        action: 'update_guest',
+        entityType: 'guest',
+        entityId: guest._id,
+        description: `Отредактирован гость: ${guest.fullName} (Стол ${guest.tableNumber})`,
+        details: {
+          old: oldValues,
+          new: { tableNumber: guest.tableNumber, fullName: guest.fullName, place: guest.place || '' },
+          changes: changes
+        },
+        req
+      })
     }
     
     res.json(guest)
@@ -162,6 +224,19 @@ router.post('/import', upload.single('file'), async (req, res) => {
 
     // Insert guests
     const result = await Guest.insertMany(guests, { ordered: false })
+    
+    // Log activity
+    if (req.user) {
+      await logActivity({
+        userId: req.user.id,
+        username: req.user.username,
+        action: 'import_guests',
+        entityType: 'guest',
+        description: `Импортировано гостей из Excel: ${result.length} из ${guests.length}`,
+        details: { imported: result.length, total: guests.length, errors: errors.length },
+        req
+      })
+    }
     
     res.json({
       success: true,

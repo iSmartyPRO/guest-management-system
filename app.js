@@ -19,6 +19,7 @@ app.use("/api/guests", require("./routes/api/guests"))
 app.use("/api/tables", require("./routes/api/tables"))
 app.use("/api/auth", require("./routes/api/auth"))
 app.use("/api/users", require("./routes/api/users"))
+app.use("/api/activity-logs", require("./routes/api/activityLogs"))
 
 // Check if build directory exists
 const buildPath = path.join(__dirname, 'client/build')

@@ -11,6 +11,16 @@ const api = axios.create({
   }
 })
 
+// Add user info to requests if available
+api.interceptors.request.use((config) => {
+  const user = JSON.parse(localStorage.getItem('user') || 'null')
+  if (user) {
+    config.headers['X-User-Id'] = user.id
+    config.headers['X-Username'] = user.username
+  }
+  return config
+})
+
 // Guests API
 export const guestsAPI = {
   getAll: (search) => {
@@ -54,6 +64,13 @@ export const usersAPI = {
   create: (data) => api.post('/users', data),
   update: (id, data) => api.put(`/users/${id}`, data),
   delete: (id) => api.delete(`/users/${id}`)
+}
+
+// Activity Logs API
+export const activityLogsAPI = {
+  getAll: (params) => api.get('/activity-logs', { params }),
+  getByUser: (userId, params) => api.get(`/activity-logs/user/${userId}`, { params }),
+  getAuthHistory: (params) => api.get('/activity-logs/auth/history', { params })
 }
 
 export default api

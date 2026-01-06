@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { Card, Table, Button, Modal, Form, Input, InputNumber, Space, message, Popconfirm, Tabs, Select, Upload } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, LogoutOutlined, UploadOutlined, SearchOutlined } from '@ant-design/icons'
-import { guestsAPI, usersAPI, tablesAPI } from '../services/api'
+import { Card, Table, Button, Modal, Form, Input, InputNumber, Space, message, Popconfirm, Tabs, Select, Upload, Timeline, Tag, Spin, Pagination } from 'antd'
+import { PlusOutlined, EditOutlined, DeleteOutlined, LogoutOutlined, UploadOutlined, SearchOutlined, UserOutlined, LoginOutlined, CheckCircleOutlined, EditFilled, DeleteFilled, PlusCircleOutlined, FileAddOutlined } from '@ant-design/icons'
+import { guestsAPI, usersAPI, tablesAPI, activityLogsAPI } from '../services/api'
 import Login from '../components/Login'
 
 const { Search } = Input
@@ -11,8 +11,12 @@ const Admin = () => {
   const [guests, setGuests] = useState([])
   const [users, setUsers] = useState([])
   const [tables, setTables] = useState([])
+  const [activityLogs, setActivityLogs] = useState([])
+  const [logsLoading, setLogsLoading] = useState(false)
+  const [logsPagination, setLogsPagination] = useState({ page: 1, limit: 50, total: 0, pages: 0 })
   const [loading, setLoading] = useState(false)
   const [guestSearchText, setGuestSearchText] = useState('')
+  const [guestPageSize, setGuestPageSize] = useState(20)
   const [guestModalVisible, setGuestModalVisible] = useState(false)
   const [userModalVisible, setUserModalVisible] = useState(false)
   const [tableModalVisible, setTableModalVisible] = useState(false)
@@ -69,11 +73,26 @@ const Admin = () => {
     }
   }
 
+  const fetchActivityLogs = async (page = 1, limit = logsPagination.limit || 50) => {
+    setLogsLoading(true)
+    try {
+      const response = await activityLogsAPI.getAll({ page, limit })
+      setActivityLogs(response.data.logs)
+      setLogsPagination(response.data.pagination)
+    } catch (error) {
+      console.error('Error fetching activity logs:', error)
+      message.error('Ошибка при загрузке журнала')
+    } finally {
+      setLogsLoading(false)
+    }
+  }
+
   useEffect(() => {
     if (user) {
       fetchGuests()
       fetchUsers()
       fetchTables()
+      fetchActivityLogs()
     }
   }, [user])
 
@@ -109,6 +128,7 @@ const Admin = () => {
       await guestsAPI.delete(id)
       message.success('Гость удалён')
       fetchGuests()
+      fetchActivityLogs(logsPagination.page)
     } catch (error) {
       message.error('Ошибка при удалении')
     }
@@ -124,6 +144,7 @@ const Admin = () => {
           console.log('Import errors:', response.data.errors)
         }
         fetchGuests()
+        fetchActivityLogs(logsPagination.page)
       }
     } catch (error) {
       message.error(error.response?.data?.error || 'Ошибка при импорте')
@@ -144,6 +165,7 @@ const Admin = () => {
       setGuestModalVisible(false)
       guestForm.resetFields()
       fetchGuests()
+      fetchActivityLogs(logsPagination.page)
     } catch (error) {
       if (error.errorFields) {
         return
@@ -173,6 +195,7 @@ const Admin = () => {
       await usersAPI.delete(id)
       message.success('Пользователь удалён')
       fetchUsers()
+      fetchActivityLogs(logsPagination.page)
     } catch (error) {
       message.error('Ошибка при удалении')
     }
@@ -195,6 +218,7 @@ const Admin = () => {
       setUserModalVisible(false)
       userForm.resetFields()
       fetchUsers()
+      fetchActivityLogs(logsPagination.page)
     } catch (error) {
       if (error.errorFields) {
         return
@@ -226,6 +250,7 @@ const Admin = () => {
       await tablesAPI.delete(id)
       message.success('Стол удалён')
       fetchTables()
+      fetchActivityLogs(logsPagination.page)
     } catch (error) {
       message.error('Ошибка при удалении')
     }
@@ -244,6 +269,7 @@ const Admin = () => {
       setTableModalVisible(false)
       tableForm.resetFields()
       fetchTables()
+      fetchActivityLogs(logsPagination.page)
     } catch (error) {
       if (error.errorFields) {
         return
@@ -498,8 +524,12 @@ const Admin = () => {
                     loading={loading}
                     rowKey="_id"
                     pagination={{
-                      pageSize: 20,
+                      pageSize: guestPageSize,
                       showSizeChanger: true,
+                      pageSizeOptions: ['20', '50', '100', '200'],
+                      onShowSizeChange: (current, size) => {
+                        setGuestPageSize(size)
+                      },
                       showTotal: (total) => `Найдено: ${total} из ${guests.length}`
                     }}
                   />
@@ -561,6 +591,173 @@ const Admin = () => {
                       showTotal: (total) => `Всего: ${total}`
                     }}
                   />
+                </>
+              )
+            },
+            {
+              key: 'activity',
+              label: 'Журнал',
+              children: (
+                <>
+                  <Spin spinning={logsLoading}>
+                    <Timeline
+                      mode="left"
+                      items={activityLogs.map((log) => {
+                        let icon = null
+                        let color = 'blue'
+                        
+                        // Set icon and color based on action
+                        switch (log.action) {
+                          case 'login':
+                            icon = <LoginOutlined />
+                            color = 'green'
+                            break
+                          case 'create_guest':
+                          case 'create_table':
+                          case 'create_user':
+                            icon = <PlusCircleOutlined />
+                            color = 'blue'
+                            break
+                          case 'update_guest':
+                          case 'update_table':
+                          case 'update_user':
+                            icon = <EditFilled />
+                            color = 'orange'
+                            break
+                          case 'delete_guest':
+                          case 'delete_table':
+                          case 'delete_user':
+                            icon = <DeleteFilled />
+                            color = 'red'
+                            break
+                          case 'import_guests':
+                            icon = <FileAddOutlined />
+                            color = 'purple'
+                            break
+                          default:
+                            icon = <CheckCircleOutlined />
+                        }
+                        
+                        // Format date
+                        const date = new Date(log.createdAt)
+                        const dateStr = date.toLocaleString('ru-RU', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
+                        
+                        return {
+                          dot: icon,
+                          color: color,
+                          children: (
+                            <div style={{ paddingLeft: 20 }}>
+                              <div style={{ marginBottom: 8 }}>
+                                <Tag color={color} style={{ marginRight: 8 }}>
+                                  {log.username}
+                                </Tag>
+                                <span style={{ color: '#666', fontSize: '12px' }}>{dateStr}</span>
+                                {log.ipAddress && (
+                                  <div style={{ marginLeft: 8, display: 'inline-block' }}>
+                                    <Tag style={{ fontSize: '11px', marginRight: 4 }}>
+                                      IP: {log.ipAddress}
+                                    </Tag>
+                                    {log.ipGeolocation && (
+                                      <>
+                                        {log.ipGeolocation.city && log.ipGeolocation.country && (
+                                          <Tag color="blue" style={{ fontSize: '11px', marginRight: 4 }}>
+                                            {log.ipGeolocation.city}, {log.ipGeolocation.country}
+                                          </Tag>
+                                        )}
+                                        {log.ipGeolocation.isp && (
+                                          <Tag color="purple" style={{ fontSize: '11px' }}>
+                                            {log.ipGeolocation.isp}
+                                          </Tag>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                              <div style={{ fontWeight: 500, marginBottom: 4 }}>
+                                {log.description}
+                              </div>
+                              {log.details && Object.keys(log.details).length > 0 && (
+                                <div style={{ fontSize: '12px', color: '#888', marginTop: 4 }}>
+                                  {/* Show changes for update actions */}
+                                  {log.details.changes && log.details.changes.length > 0 ? (
+                                    <div style={{ marginTop: 8 }}>
+                                      <div style={{ fontWeight: 500, marginBottom: 6, color: '#333' }}>Изменения:</div>
+                                      {log.details.changes.map((change, idx) => (
+                                        <div key={idx} style={{ 
+                                          marginBottom: 4, 
+                                          padding: '4px 8px', 
+                                          background: '#f5f5f5', 
+                                          borderRadius: '4px',
+                                          fontFamily: 'monospace'
+                                        }}>
+                                          {change}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  ) : log.details.old && log.details.new ? (
+                                    // Fallback: show old and new if changes array is not available
+                                    <div style={{ marginTop: 8 }}>
+                                      <div style={{ marginBottom: 4 }}>
+                                        <span style={{ fontWeight: 500 }}>Было:</span>
+                                        <div style={{ marginLeft: 12, marginTop: 2, color: '#d32f2f' }}>
+                                          {Object.entries(log.details.old).map(([key, value]) => (
+                                            <div key={key}>{key}: {value || '(пусто)'}</div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                      <div>
+                                        <span style={{ fontWeight: 500 }}>Стало:</span>
+                                        <div style={{ marginLeft: 12, marginTop: 2, color: '#2e7d32' }}>
+                                          {Object.entries(log.details.new).map(([key, value]) => (
+                                            <div key={key}>{key}: {value || '(пусто)'}</div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    // For other actions, show details as before
+                                    <div style={{ marginTop: 4 }}>
+                                      {Object.entries(log.details).map(([key, value]) => {
+                                        if (key === 'old' || key === 'new' || key === 'changes') return null
+                                        return (
+                                          <div key={key} style={{ marginBottom: 2 }}>
+                                            <strong>{key}:</strong> {String(value)}
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        }
+                      })}
+                    />
+                    {logsPagination.total > 0 && (
+                      <div style={{ marginTop: 20, textAlign: 'center' }}>
+                        <Pagination
+                          current={logsPagination.page}
+                          total={logsPagination.total}
+                          pageSize={logsPagination.limit}
+                          onChange={(page) => fetchActivityLogs(page, logsPagination.limit)}
+                          showSizeChanger={true}
+                          pageSizeOptions={['20', '50', '100', '200']}
+                          onShowSizeChange={(current, size) => {
+                            fetchActivityLogs(1, size)
+                          }}
+                          showTotal={(total, range) => `${range[0]}-${range[1]} из ${total} записей`}
+                        />
+                      </div>
+                    )}
+                  </Spin>
                 </>
               )
             }

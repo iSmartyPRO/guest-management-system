@@ -3,6 +3,11 @@ const router = express.Router()
 const Table = require('../../models/Table')
 const Guest = require('../../models/Guest')
 const { validateTableNumber } = require('../../utils/validation')
+const { logActivity } = require('../../utils/activityLogger')
+const { extractUser } = require('../../middleware/auth')
+
+// Apply middleware to extract user info
+router.use(extractUser)
 
 // Get all tables with guest count
 router.get('/', async (req, res) => {
@@ -107,6 +112,21 @@ router.post('/', async (req, res) => {
     })
     
     await table.save()
+    
+    // Log activity
+    if (req.user) {
+      await logActivity({
+        userId: req.user.id,
+        username: req.user.username,
+        action: 'create_table',
+        entityType: 'table',
+        entityId: table._id,
+        description: `Добавлен стол №${table.number}${table.description ? ` (${table.description})` : ''}`,
+        details: { number: table.number, capacity: table.capacity, status: table.status, description: table.description },
+        req
+      })
+    }
+    
     res.status(201).json(table)
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -121,6 +141,14 @@ router.put('/:id', async (req, res) => {
     const table = await Table.findById(req.params.id)
     if (!table) {
       return res.status(404).json({ error: 'Table not found' })
+    }
+    
+    // Save old values
+    const oldValues = {
+      number: table.number,
+      capacity: table.capacity,
+      status: table.status,
+      description: table.description || ''
     }
     
     if (number !== undefined) {
@@ -139,6 +167,40 @@ router.put('/:id', async (req, res) => {
     if (description !== undefined) table.description = description
     
     await table.save()
+    
+    // Prepare changes description
+    const changes = []
+    if (number !== undefined && number !== oldValues.number) {
+      changes.push(`Номер: ${oldValues.number} → ${number}`)
+    }
+    if (capacity !== undefined && capacity !== oldValues.capacity) {
+      changes.push(`Вместимость: ${oldValues.capacity} → ${capacity}`)
+    }
+    if (status !== undefined && status !== oldValues.status) {
+      changes.push(`Статус: ${oldValues.status} → ${status}`)
+    }
+    if (description !== undefined && description !== oldValues.description) {
+      changes.push(`Описание: "${oldValues.description || '(пусто)'}" → "${description || '(пусто)'}"`)
+    }
+    
+    // Log activity
+    if (req.user) {
+      await logActivity({
+        userId: req.user.id,
+        username: req.user.username,
+        action: 'update_table',
+        entityType: 'table',
+        entityId: table._id,
+        description: `Отредактирован стол №${table.number}${table.description ? ` (${table.description})` : ''}`,
+        details: {
+          old: oldValues,
+          new: { number: table.number, capacity: table.capacity, status: table.status, description: table.description || '' },
+          changes: changes
+        },
+        req
+      })
+    }
+    
     res.json(table)
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -148,10 +210,28 @@ router.put('/:id', async (req, res) => {
 // Delete table
 router.delete('/:id', async (req, res) => {
   try {
-    const table = await Table.findByIdAndDelete(req.params.id)
+    const table = await Table.findById(req.params.id)
     if (!table) {
       return res.status(404).json({ error: 'Table not found' })
     }
+    
+    const tableInfo = { number: table.number, description: table.description }
+    await Table.findByIdAndDelete(req.params.id)
+    
+    // Log activity
+    if (req.user) {
+      await logActivity({
+        userId: req.user.id,
+        username: req.user.username,
+        action: 'delete_table',
+        entityType: 'table',
+        entityId: req.params.id,
+        description: `Удалён стол №${tableInfo.number}${tableInfo.description ? ` (${tableInfo.description})` : ''}`,
+        details: tableInfo,
+        req
+      })
+    }
+    
     res.json({ message: 'Table deleted successfully' })
   } catch (error) {
     res.status(500).json({ error: error.message })
